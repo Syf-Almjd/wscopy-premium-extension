@@ -1,56 +1,99 @@
-# ⚡ WS Copy & Export (PRO+ for free)
+# WS Copy & Export
 
-> A clean, fast, 100% free and private browser extension to copy and export WhatsApp Web chats.
->
-> **100% Clean WhatsApp Web Experience:**
-> No buttons or widgets injected into the WhatsApp interface. Everything is operated directly from your Chrome extension toolbar!
+**A Chrome (Manifest V3) extension that copies and exports WhatsApp Web chats as Markdown, HTML, PDF, TXT, CSV, JSON or a ZIP with media, with ready-made prompts for ChatGPT, Claude and other AI tools.**
 
----
+[![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285f4?logo=googlechrome&logoColor=white)](manifest.json)
+[![JavaScript](https://img.shields.io/badge/JavaScript-vanilla%2C%20zero%20dependencies-f7df1e?logo=javascript&logoColor=black)](#tech-stack)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue)](manifest.json)
+[![Last commit](https://img.shields.io/github/last-commit/Syf-Almjd/wscopy-premium-extension)](https://github.com/Syf-Almjd/wscopy-premium-extension/commits/main)
+[![Stars](https://img.shields.io/github/stars/Syf-Almjd/wscopy-premium-extension?style=flat)](https://github.com/Syf-Almjd/wscopy-premium-extension/stargazers)
 
-## 🌟 Key Features
+<p align="center">
+  <img src="store_assets/screenshot_1280x800.png" alt="WS Copy and Export store listing image: export options ZIP Media, Markdown for AI, HTML Viewer and PDF Document" width="720">
+</p>
 
-- 🧹 **Clean WhatsApp UI:** Zero injected buttons on WhatsApp Web — controlled entirely from the extension icon.
-- 📦 **Full ZIP Media Bundle:** Export a single `.zip` containing:
-  - `chat.md` (Markdown with media links)
-  - `chat.html` (Interactive offline viewer with dark/light mode & search)
-  - `chat.txt` (Plain text log)
-  - `media/image_1.jpg`, `media/image_2.jpg`, etc.
-  - `media/voice_note_1.ogg`, etc.
-  - `media/[documents]`
-- 🎙️ **Voice Note Transcriptions:** Automatically transcribes voice notes and includes the warning:
-  `⚠️ Voice Note Transcript (AI-generated from voice, may contain errors)`
-- ⚙️ **All Options Inside the Popup:** Click **`⚙️ Full Options & Customization ▾`** right inside the extension popup to customize:
-  - Images & media tracking
-  - Voice transcription + optional free Whisper API key
-  - Custom Date Range (From / To)
-  - AI Prompt templates (Summarize, Action items, Meeting minutes, Custom)
-  - Metadata toggles (Timestamps, Sender names, Quoted replies, Reactions)
-  - Raw JSON export
-- 📋 **One-Click AI Copy:** Instant clipboard copy ready for ChatGPT, Claude, Obsidian, and Notion.
+> Independent project. Not affiliated with, endorsed by or connected to WhatsApp or Meta. It reads the chat you have open in your own WhatsApp Web session; use it only on conversations you are entitled to export.
 
----
+## What it does
 
-## 🚀 How to Install / Reload in Chrome
+WhatsApp has no convenient way to hand a chat to an AI assistant or archive it with its media. WS Copy & Export runs inside WhatsApp Web, reads the open conversation (scrolling back as far as you choose), and produces either a clipboard-ready Markdown transcript or a downloadable export. Everything is driven from the extension's toolbar popup.
 
-1. Open **Google Chrome** (or Brave, Edge, Arc).
-2. Go to `chrome://extensions`.
-3. Enable **Developer mode** (top right).
-4. If already loaded: Click **↻ (Reload)** on `WS Copy & Export`.  
-   If loading fresh: Click **Load unpacked** and select:
-   ```
-   /Users/user/Downloads/wscopy-premium-extension
-   ```
-5. Open [WhatsApp Web](https://web.whatsapp.com), click on any conversation.
-6. Click the **WS Copy & Export** icon in your Chrome toolbar to copy or export!
+## Features
 
----
+- **One-click AI copy**: Markdown to the clipboard, optionally prefixed with a prompt template (summarize, action items, meeting notes, Q&A insights, or your own text).
+- **Export formats**: ZIP bundle (`chat.md`, `chat.html`, `chat.txt` plus a `media/` folder), Markdown, HTML offline viewer, PDF (through the browser's print dialog), plain text, CSV and raw JSON.
+- **Media capture**: images, voice notes and documents are captured in the page and can be embedded or bundled into the ZIP.
+- **Voice-note transcripts (optional)**: if you provide a Groq API key, voice notes are transcribed with Groq's Whisper endpoint and labelled as AI-generated.
+- **Range and metadata controls**: Visible / 100 / 500 / 2,000 / All messages, custom date range, and toggles for timestamps, sender names, quoted replies and reactions.
+- **Keyboard shortcut**: `Alt+Shift+C` opens the export panel on WhatsApp Web.
 
-## 📦 Packaging for Chrome Web Store
+## Privacy
 
-To create an uploadable `.zip` archive:
+- Chats are processed locally in your browser; the extension has no server of its own.
+- **Exception:** when you enter a Groq API key, voice-note audio is sent to `api.groq.com` for transcription. Leave the key empty to keep everything local.
+- The key is stored in `chrome.storage.local` (unencrypted, on your machine). Use a key you can revoke.
+- Declared permissions: `storage`, `activeTab`, `clipboardWrite`, `downloads`, `tabs`, `scripting`; host access to `web.whatsapp.com` and `api.groq.com` only.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["User clicks toolbar popup"] --> P["popup.html / popup.js: options and actions"]
+    P -->|"chrome.tabs messages"| C["content.js on web.whatsapp.com: scrape chat, orchestrate"]
+    I["interceptor.js (page main world): captures media blobs"] -->|"window.postMessage"| C
+    C --> X["exporter.js: Markdown, HTML, TXT, CSV, JSON, PDF, ZIP"]
+    C -.->|"optional, with API key"| G["Groq Whisper API: voice transcripts"]
+    X --> O1["Clipboard"]
+    X --> O2["Downloaded file / ZIP"]
+    X -->|"PDF"| B["background.js service worker"]
+    B --> PR["print.html: print dialog"]
+```
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Platform | Chrome extension, Manifest V3 (works in Chromium browsers) |
+| Language | Vanilla JavaScript, HTML, CSS (no build step, no npm dependencies) |
+| Contexts | Service worker, popup, isolated content script, main-world content script |
+| Packaging | Zero-dependency ZIP writer implemented in `exporter.js` |
+
+## Project structure
+
+```text
+.
+├── manifest.json     # MV3 manifest, permissions, shortcut
+├── background.js     # service worker: print tab, keyboard shortcut
+├── content.js        # chat scraping and action orchestration on WhatsApp Web
+├── interceptor.js    # main-world hook that captures media/document blobs
+├── exporter.js       # formatters (md/html/txt/csv/json/pdf) and ZIP builder
+├── popup.html/.css/.js  # toolbar popup UI
+├── print.html/.js    # print-to-PDF page
+├── content.css       # styles for in-page progress and toasts
+├── icons/            # extension icons
+└── store_assets/     # Chrome Web Store graphics
+```
+
+## Getting started
+
+1. Clone or download this repository.
+2. Open `chrome://extensions` in Chrome, Brave, Edge or another Chromium browser.
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and choose the repository folder (the one containing `manifest.json`).
+5. Open [WhatsApp Web](https://web.whatsapp.com), open a conversation, and click the **WS Copy & Export** toolbar icon.
+
+After editing the code, press the reload icon on the extension's card in `chrome://extensions`.
+
+### Packaging for the Chrome Web Store
 
 ```bash
 zip -r wscopy-chrome-store.zip manifest.json background.js content.css content.js exporter.js interceptor.js popup.css popup.html popup.js print.html print.js icons/ -x "*.DS_Store"
 ```
 
-Upload `wscopy-chrome-store.zip` directly to the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
+## Status and limitations
+
+Version 1.2.0, working personal project. It depends on WhatsApp Web's page structure, so a WhatsApp update can break scraping until the selectors are adjusted. There are no automated tests. I have not published or verified a Chrome Web Store listing for it.
+
+## Author
+
+Built by **Saif Almajd**, full-stack and AI engineer. GitHub: [@Syf-Almjd](https://github.com/Syf-Almjd).
